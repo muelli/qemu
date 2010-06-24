@@ -37,6 +37,8 @@
 #include <dirent.h>
 #include <sys/ioctl.h>
 #include <signal.h>
+#include <stdint.h>
+#include <string.h>
 
 #include <linux/usbdevice_fs.h>
 #include <linux/version.h>
@@ -143,6 +145,13 @@ typedef struct USBHostDevice {
 
     QTAILQ_ENTRY(USBHostDevice) next;
 } USBHostDevice;
+
+typedef uint8_t boolean;
+static const boolean TRUE = 1;
+static const boolean FALSE = 0;
+
+static int usb_packet_filter_fd_in = -1;
+static int usb_packet_filter_fd_out = -1;
 
 static QTAILQ_HEAD(, USBHostDevice) hostdevs = QTAILQ_HEAD_INITIALIZER(hostdevs);
 
@@ -726,6 +735,66 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
     }
 }
 
+
+/**
+ * Returns TRUE if the USB Packet Filter is set up.
+ * FALSE otherwise. 
+ */
+static int
+usb_packet_is_filter_setup (void)
+{
+	if ((usb_packet_filter_fd_in != -1) && (usb_packet_filter_fd_out != -1))
+		return TRUE;
+	else
+		return FALSE;
+}
+
+
+
+/**
+ * usb_packet_filter:
+ * @token: a (unique) token for this packet.
+ * @p: the #USBPacket to be filtered.
+ * 
+ * Filters a USBPacket by piping it to a filedescriptor and reading an answer
+ * back from a different filedescriptor.
+ * Use usb_packet_filter_setup() to set up.
+ * 
+ * Returns: The filtered packet. Note that it's the same as the argument.  
+ */
+static USBPacket *
+usb_packet_filter (USBPacket *p, uint32_t transaction_token)
+{
+	int status;
+	
+	DPRINTF("filtering packet %p (%u)", p, transaction_token);
+	assert (usb_packet_is_filter_setup() == TRUE);
+
+	
+	/* Pipe the packet to the filter filedescriptor */
+	status = write(usb_packet_filter_fd_out, p, p->len);
+	if (status == -1)
+		fprintf(stderr, "%s: writing packet (%d) data on fd %d failed (%d): %s",
+				__FUNCTION__, p->len, usb_packet_filter_fd_out,
+				status, strerror(errno));
+	/* Read the filter packet back from the filter filedescriptor */
+	
+	return p;
+}
+
+/**
+ * usb_packet_host_filter:
+ * @p: the to be filtered #USBPacket
+ * 
+ * Just calls the usb_packet_filter function with a fixed token.
+ */
+static USBPacket*
+usb_packet_host_filter (USBPacket *p)
+{
+	return usb_packet_filter(p, 0x11111111);
+}
+
+
 /*
  * Packet handler.
  * Called by the HC (host controller).
@@ -735,6 +804,9 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
 static int usb_host_handle_packet(USBDevice *s, USBPacket *p)
 {
 	int retval = -23;
+	
+	if (usb_packet_is_filter_setup() == TRUE)
+		p = usb_packet_host_filter(p);
 	
     switch(p->pid) {
     case USB_MSG_ATTACH:

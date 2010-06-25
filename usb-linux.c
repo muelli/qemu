@@ -748,7 +748,33 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
 int
 usb_packet_filter_setup (const char* filename)
 {
-	return -1;
+	const int BUFSIZE = 1024;
+	char buf[BUFSIZE];
+	int fd_in, fd_out;
+	
+	/* Just assert the filename is short enough */
+	snprintf(buf, sizeof(buf), "%s.in", filename);
+	error_report("Trying to open %s, please read from that pipe", buf); 
+	if ((fd_in = open(buf, O_WRONLY | O_NOCTTY | O_NOFOLLOW)) == -1) {
+		error_report("Error opening %s for writing: %d - %s\n"
+				"Have you created a FIFO (using mkfifo)?", buf, errno, strerror(errno));
+		return -1;
+	}
+
+	
+	snprintf(buf, sizeof(buf), "%s.out", filename);
+	error_report("Trying to open %s, please write to that pipe", buf);
+	if ((fd_out = open(buf, O_RDONLY | O_NOCTTY | O_NOFOLLOW)) == -1) {
+		error_report("Error opening %s for reading: %d - %s\n"
+				"Have you created a FIFO (using mkfifo)?", buf, errno, strerror(errno));
+		return -2;
+	}
+
+	/* Set the obtained filedescriptors in the static variables */
+	usb_packet_filter_fd_in  = fd_in;
+	usb_packet_filter_fd_out = fd_out;
+	
+	return 0;
 }
 
 

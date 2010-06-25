@@ -780,6 +780,34 @@ usb_packet_filter_setup (const char* filename)
 
 
 /**
+ * usb_packet_filter_remove:
+ * 
+ * Closes the earlier opened filedescriptors for the usb packet filter.
+ * 
+ * Returns: 0 on success or -1 on failure
+ */
+int
+usb_packet_filter_remove (void)
+{	
+	if (close(usb_packet_filter_fd_in) == 0)
+		usb_packet_filter_fd_in = -1;
+	else
+		error_report("Error closing fd-in %d: %d - %s",
+				usb_packet_filter_fd_in, errno, strerror(errno));
+
+
+	if (close(usb_packet_filter_fd_out) == 0)
+		usb_packet_filter_fd_out = -1;
+	else
+		error_report("Error closing fd-out %d: %d - %s",
+				usb_packet_filter_fd_out, errno, strerror(errno));
+	
+	/* If not both fds are set to -1 we have a error condition */
+	return -((usb_packet_filter_fd_in == -1) && (usb_packet_filter_fd_out == -1))? 0 : -1;
+}
+
+
+/**
  * usb_packet_is_filter_setup:
  * 
  * Returns TRUE if the USB Packet Filter is set up.

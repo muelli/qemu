@@ -56,3 +56,9 @@ int usb_packet_filter_setup(const char *filename)
 	fprintf(stderr, "%s is not properly implemented\n", __FUNCTION__);
 	return -1;
 }
+
+int usb_packet_filter_remove()
+{
+	fprintf(stderr, "%s is not properly implemented\n", __FUNCTION__);
+	return -1;
+}

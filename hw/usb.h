@@ -260,6 +260,7 @@ int usb_host_device_close(const char *devname);
 void usb_host_info(Monitor *mon);
 /* for now in usb-linux.c, feel free to port */
 int usb_packet_filter_setup(const char *filename);
+int usb_packet_filter_remove(void);
 
 /* usb-hid.c */
 void usb_hid_datain_cb(USBDevice *dev, void *opaque, void (*datain)(void *));

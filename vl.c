@@ -912,6 +912,22 @@ do_usb_filter_setup(Monitor *mon, const QDict *qdict /*, QObject **ret_data*/)
     }
 }
 
+/**
+ * do_usb_filter_remove:
+ * 
+ * Removes a previously set up USB Packet filter.
+ * This function is referenced in qemu-monitor.hx.
+ * I wanted to place this in monitor.c but now it landed here because 
+ * the other USB related functions are here.
+ */
+void
+do_usb_filter_remove(Monitor *mon, const QDict *qdict)
+{
+    if (usb_packet_filter_remove() < 0) {
+        error_report("could not remove USB packet filter");
+    }
+}
+
 /***********************************************************/
 /* PCMCIA/Cardbus */
 

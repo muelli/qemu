@@ -691,6 +691,33 @@ Example:
 EQMP
 
     {
+        .name       = "usb_filter_remove",
+        .args_type  = "",
+        .params     = "",
+        .help       = "Deactivate USB packet filter",
+        /* .user_print = monitor_user_noop, */
+        .mhandler.cmd = do_usb_filter_remove,
+    },
+
+STEXI
+@item usb_filter_remove
+@findex usb_filter_remove
+Remove the previously activated USB packet filter by closing the opened filedescriptors.
+ETEXI
+SQMP
+usb_filter_remove
+----------
+
+Deactivate USB Packet Filter.
+
+Example:
+
+-> { "execute": "usb_filter_remove" }
+<- { "return": {} }
+
+EQMP
+
+    {
         .name       = "device_add",
         .args_type  = "device:O",
         .params     = "driver[,prop=value][,...]",

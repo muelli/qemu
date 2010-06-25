@@ -659,6 +659,38 @@ command @code{info usb} to see the devices you can remove.
 ETEXI
 
     {
+        .name       = "usb_filter_setup",
+        .args_type  = "filename:F",
+        .params     = "filename",
+        .help       = "Activate USB packet filter with named pipes 'filename'.[in|out]",
+        /* .user_print = monitor_user_noop, */
+        .mhandler.cmd = do_usb_filter_setup,
+    },
+
+STEXI
+@item usb_filter_setup @var{filename}
+@findex usb_filter_setup
+Filter USB packets by sending them to @var{filename}.in and receiving filtered packets on @var{filename}.out.
+You can hook a program on these named pipes to process and modify the packets. 
+ETEXI
+SQMP
+usb_filter_setup
+----------
+
+Filter USB Packets by writing and reading from named pipes.
+
+Arguments:
+
+- "filename": file path (json-string)
+
+Example:
+
+-> { "execute": "usb_filter_setup", "arguments": { "filename": "/tmp/usb_filter" } }
+<- { "return": {} }
+
+EQMP
+
+    {
         .name       = "device_add",
         .args_type  = "device:O",
         .params     = "driver[,prop=value][,...]",

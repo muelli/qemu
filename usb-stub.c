@@ -50,3 +50,9 @@ int usb_host_device_close(const char *devname)
 {
     return 0;
 }
+
+int usb_packet_filter_setup(const char *filename)
+{
+	fprintf(stderr, "%s is not properly implemented\n", __FUNCTION__);
+	return -1;
+}

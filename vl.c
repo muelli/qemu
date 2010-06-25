@@ -891,6 +891,27 @@ void do_usb_del(Monitor *mon, const QDict *qdict)
     }
 }
 
+
+
+/**
+ * do_usb_filter_setup:
+ * @mon:
+ * @qdict:
+ * 
+ * Sets a USB Packet filter up. Basically calls usb_packet_filter_setup
+ * This function is referenced in qemu-monitor.hx.
+ * I wanted to place this in monitor.c but now it landed here because 
+ * the other USB related functions are here.
+ */
+void
+do_usb_filter_setup(Monitor *mon, const QDict *qdict /*, QObject **ret_data*/)
+{
+    const char *filename = qdict_get_str(qdict, "filename");
+    if (usb_packet_filter_setup(filename) < 0) {
+        error_report("could not set up USB filter on '%s'", filename);
+    }
+}
+
 /***********************************************************/
 /* PCMCIA/Cardbus */
 

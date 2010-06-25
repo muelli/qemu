@@ -736,7 +736,26 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
 }
 
 
+
+
 /**
+ * usb_packet_filter_setup:
+ * @filename: The filename to create the named pipes from
+ * 
+ * Creates and opens @filename.in and @filename.out for further use.
+ * Returns 0 on success or a negative value on failure. 
+ */
+int
+usb_packet_filter_setup (const char* filename)
+{
+	return -1;
+}
+
+
+
+/**
+ * usb_packet_is_filter_setup:
+ * 
  * Returns TRUE if the USB Packet Filter is set up.
  * FALSE otherwise. 
  */

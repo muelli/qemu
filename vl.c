@@ -196,7 +196,7 @@ CharDriverState *parallel_hds[MAX_PARALLEL_PORTS];
 CharDriverState *virtcon_hds[MAX_VIRTIO_CONSOLES];
 int win2k_install_hack = 0;
 int rtc_td_hack = 0;
-int usb_enabled = 0;
+int usb_enabled = 1;
 int singlestep = 0;
 int smp_cpus = 1;
 int max_cpus = 0;

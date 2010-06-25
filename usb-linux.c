@@ -812,10 +812,12 @@ static int usb_host_handle_packet(USBDevice *s, USBPacket *p)
     case USB_MSG_ATTACH:
         s->state = USB_STATE_ATTACHED;
         retval = 0;
+        break;
 
     case USB_MSG_DETACH:
         s->state = USB_STATE_NOTATTACHED;
         retval = 0;
+        break;
 
     case USB_MSG_RESET:
         s->remote_wakeup = 0;
@@ -823,9 +825,15 @@ static int usb_host_handle_packet(USBDevice *s, USBPacket *p)
         s->state = USB_STATE_DEFAULT;
         s->info->handle_reset(s);
         retval = 0;
+        break;
+        
+    default:
+		/* fprintf(stderr, "%s: Unknown msg: %d (%x)\n", __FUNCTION__, p->pid, p->pid); */
+    	/* Nobody has handled the packet yet. Maybe it's a token operation handled below */
+    	break;
     }
     
-    if (retval != -23) { /* Basically skip the following if we have a return value */
+    if (retval == -23) { /* Basically skip the following if we have a return value */
 		/* Rest of the PIDs must match our address */
 		if (s->state < USB_STATE_DEFAULT || p->devaddr != s->addr) {
 			retval = USB_RET_NODEV;
@@ -844,7 +852,7 @@ static int usb_host_handle_packet(USBDevice *s, USBPacket *p)
 				break;
 		
 			default:
-				retval =  USB_RET_STALL;
+				retval = USB_RET_STALL;
 				break;
 			}
 		}

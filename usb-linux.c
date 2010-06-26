@@ -742,7 +742,10 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
  * usb_packet_filter_setup:
  * @filename: The filename to create the named pipes from
  * 
- * Creates and opens @filename.in and @filename.out for further use.
+ * Opens @filename.in and @filename.out for further use.
+ * Note that you have to create those first.
+ * Also note, that .in and .out is to be viewed from the filters point of view:
+ * The filter reads from the .in pipe, thus we (QEmu) *write* it.
  * Returns 0 on success or a negative value on failure. 
  */
 int

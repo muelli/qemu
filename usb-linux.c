@@ -806,7 +806,7 @@ usb_packet_filter_remove (void)
 				usb_packet_filter_fd_out, errno, strerror(errno));
 	
 	/* If not both fds are set to -1 we have a error condition */
-	return -((usb_packet_filter_fd_in == -1) && (usb_packet_filter_fd_out == -1))? 0 : -1;
+	return ((usb_packet_filter_fd_in == -1) && (usb_packet_filter_fd_out == -1))? 0 : -1;
 }
 
 

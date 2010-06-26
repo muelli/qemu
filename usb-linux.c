@@ -848,10 +848,11 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 
 	
 	/* Pipe the packet to the filter filedescriptor */
-	status = write(usb_packet_filter_fd_out, p, p->len);
+	/* Note that .in is the input for the filter, thus we write to it */
+	status = write(usb_packet_filter_fd_in, p, p->len);
 	if (status == -1)
-		fprintf(stderr, "%s: writing packet (%d) data on fd %d failed (%d): %s",
-				__FUNCTION__, p->len, usb_packet_filter_fd_out,
+		error_report("%s: writing packet (%d) data on fd %d failed (%d): %s",
+				__FUNCTION__, p->len, usb_packet_filter_fd_in,
 				status, strerror(errno));
 	/* Read the filter packet back from the filter filedescriptor */
 	

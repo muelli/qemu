@@ -466,6 +466,22 @@ Network adapter that supports CDC ethernet and RNDIS protocols.
 @end table
 ETEXI
 
+DEF("usbfilter", HAS_ARG, QEMU_OPTION_usbfilter,
+    "-usbfilter filename - use 'filename'.in and 'filename'.out as filter\n"
+    "                      for USB packets\n"
+    "                      i.e. -usbfilter /tmp/filter\n"
+    "                      do mkfifo /tmp/filter.{in,out} first\n",
+    QEMU_ARCH_ALL)
+STEXI
+@item -usbfilter @var{filename}
+@findex -usbfilter
+Setup up a filter for USB packets using the named pipes at
+@var{filename}.{in,out}.
+You have you create them first, using mkfifo, i.e.
+mkfifo /tmp/filter.in
+mkfifo /tmp/filter.out
+ETEXI
+
 DEF("device", HAS_ARG, QEMU_OPTION_device,
     "-device driver[,prop[=value][,...]]\n"
     "                add device (based on driver)\n"

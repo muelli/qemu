@@ -2481,6 +2481,11 @@ int main(int argc, char **argv, char **envp)
                 usb_enabled = 1;
                 add_device_config(DEV_USB, optarg);
                 break;
+            case QEMU_OPTION_usbfilter:
+                usb_enabled = 1;
+                if (usb_packet_filter_setup(optarg) < 0)
+                        error_report("could not set up USB filter on '%s'", optarg);
+                break;
             case QEMU_OPTION_device:
                 if (!qemu_opts_parse(&qemu_device_opts, optarg, 1)) {
                     exit(1);

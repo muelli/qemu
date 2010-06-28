@@ -151,8 +151,8 @@ typedef uint8_t boolean;
 static const boolean TRUE = 1;
 static const boolean FALSE = 0;
 
-static int usb_packet_filter_fd_in = -1;
-static int usb_packet_filter_fd_out = -1;
+static FILE* usb_packet_filter_file_in = NULL;
+static FILE* usb_packet_filter_file_out = NULL;
 
 static QTAILQ_HEAD(, USBHostDevice) hostdevs = QTAILQ_HEAD_INITIALIZER(hostdevs);
 
@@ -755,6 +755,7 @@ usb_packet_filter_setup (const char* filename)
 	const int BUFSIZE = 1024;
 	char buf[BUFSIZE];
 	int fd_in, fd_out;
+	FILE *file_in, *file_out;
 	
 	/* Just assert the filename is short enough */
 	snprintf(buf, sizeof(buf), "%s.in", filename);
@@ -764,6 +765,12 @@ usb_packet_filter_setup (const char* filename)
 				"Have you created a FIFO (using mkfifo)?", buf, errno, strerror(errno));
 		return -1;
 	}
+	if ((file_in = fdopen(fd_in, "w")) == NULL) {
+		error_report("Error fdopening %d (%s) for writing: %d - (%p) %s\n",
+					fd_in, buf, errno, file_in, strerror(errno));
+		return -1;		
+	}
+	
 
 	
 	snprintf(buf, sizeof(buf), "%s.out", filename);
@@ -773,10 +780,19 @@ usb_packet_filter_setup (const char* filename)
 				"Have you created a FIFO (using mkfifo)?", buf, errno, strerror(errno));
 		return -2;
 	}
-
-	/* Set the obtained filedescriptors in the static variables */
-	usb_packet_filter_fd_in  = fd_in;
-	usb_packet_filter_fd_out = fd_out;
+	if ((file_out = fdopen(fd_out, "r")) == NULL) {
+		error_report("Error fdopening %d (%s) for reading: %d - (%p) %s\n",
+					fd_in, buf, errno, file_out, strerror(errno));
+		return -2;
+	}
+	
+	/* Make the streams fully unbuffered */
+	setvbuf(file_in, NULL, _IONBF, 0);
+	setvbuf(file_out, NULL, _IONBF, 0);
+	
+	/* Set the obtained file streams in the static variables */
+	usb_packet_filter_file_in  = file_in;
+	usb_packet_filter_file_out = file_out;
 	
 	return 0;
 }
@@ -793,21 +809,21 @@ usb_packet_filter_setup (const char* filename)
 int
 usb_packet_filter_remove (void)
 {	
-	if (close(usb_packet_filter_fd_in) == 0)
-		usb_packet_filter_fd_in = -1;
+	if (fclose(usb_packet_filter_file_in) == 0)
+		usb_packet_filter_file_in = NULL;
 	else
-		error_report("Error closing fd-in %d: %d - %s",
-				usb_packet_filter_fd_in, errno, strerror(errno));
+		error_report("Error closing file-in %p: %d - %s",
+				usb_packet_filter_file_in, errno, strerror(errno));
 
 
-	if (close(usb_packet_filter_fd_out) == 0)
-		usb_packet_filter_fd_out = -1;
+	if (fclose(usb_packet_filter_file_out) == 0)
+		usb_packet_filter_file_out = NULL;
 	else
-		error_report("Error closing fd-out %d: %d - %s",
-				usb_packet_filter_fd_out, errno, strerror(errno));
+		error_report("Error closing fd-out %p: %d - %s",
+				usb_packet_filter_file_out, errno, strerror(errno));
 	
 	/* If not both fds are set to -1 we have a error condition */
-	return ((usb_packet_filter_fd_in == -1) && (usb_packet_filter_fd_out == -1))? 0 : -1;
+	return ((usb_packet_filter_file_in == NULL) && (usb_packet_filter_file_out == NULL))? 0 : -1;
 }
 
 
@@ -820,7 +836,7 @@ usb_packet_filter_remove (void)
 static int
 usb_packet_is_filter_setup (void)
 {
-	if ((usb_packet_filter_fd_in != -1) && (usb_packet_filter_fd_out != -1))
+	if ((usb_packet_filter_file_in != NULL) && (usb_packet_filter_file_out != NULL))
 		return TRUE;
 	else
 		return FALSE;
@@ -833,8 +849,8 @@ usb_packet_is_filter_setup (void)
  * @token: a (unique) token for this packet.
  * @p: the #USBPacket to be filtered.
  * 
- * Filters a USBPacket by piping it to a filedescriptor and reading an answer
- * back from a different filedescriptor.
+ * Filters a USBPacket by piping it to a file stream and reading an answer
+ * back from a different file stream.
  * Use usb_packet_filter_setup() to set up.
  * 
  * Returns: The filtered packet. Note that it's the same as the argument.  
@@ -846,7 +862,8 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 	int filtered_len;
 	fd_set read_fds;
 	
-	DPRINTF("filtering packet %d@%p (token: %x) len: %d\n", p->pid, p, transaction_token, p->len);
+	DPRINTF("filtering packet %d@%p (token: %x) len: %d devaddr: %u devep: %u\n",
+				p->pid, p, transaction_token, p->len, p->devaddr, p->devep);
 	assert (usb_packet_is_filter_setup() == TRUE);
 	
 	
@@ -856,19 +873,19 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 	 * | length | payload |
 	 * */
 	/* We might want to check status for errors */
-	DPRINTF("%s %d %x: Writing %lu for length\n", __FUNCTION__, p->pid, transaction_token, sizeof(p->len));
-	status = write(usb_packet_filter_fd_in, &p->len, sizeof(p->len));
-	DPRINTF("%s %d %x: written %d for length: %d\n", __FUNCTION__, p->pid, transaction_token, p->len, status);
-	
+	DPRINTF("%s %d %x: Writing  %lu for length\n", __FUNCTION__, p->pid, transaction_token, sizeof(p->len));
+	status = fwrite(&p->len, 1, sizeof(p->len), usb_packet_filter_file_in);
+	status = fflush(usb_packet_filter_file_in);
+	DPRINTF("%s %d %x: written %d. Status: %d\n", __FUNCTION__, p->pid, transaction_token, p->len, status);
 	/* write()ing 0 bytes might be unspecified */
 	if (p->len != 0) {			
-		status = write(usb_packet_filter_fd_in, p, p->len);
+		status = fwrite(p, p->len, 1, usb_packet_filter_file_in);
 		if (status == -1)
-			error_report("%s: writing packet (%d) data on fd %d failed (%d): %s",
-					__FUNCTION__, p->len, usb_packet_filter_fd_in,
+			error_report("%s: writing packet (%d) data on stream %p failed (%d): %s",
+					__FUNCTION__, p->len, usb_packet_filter_file_in,
 					status, strerror(errno));
+		status = fflush(usb_packet_filter_file_in);
 	}
-	
 	
 	
 	/* Read the filter packet back from the filter filedescriptor */
@@ -876,21 +893,21 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 	
 	/* We do a select() to catch Interrupted Syscalls */
 	FD_ZERO(&read_fds);
-	FD_SET(usb_packet_filter_fd_out, &read_fds);
+	FD_SET(fileno(usb_packet_filter_file_out), &read_fds);
 	errno = EINTR;
 	while(errno == EINTR) {
 		errno = 0;
 		DPRINTF("%s: selecting\n", __FUNCTION__);
-		status = select(usb_packet_filter_fd_out+1, &read_fds, NULL, NULL, NULL);
+		status = select(fileno(usb_packet_filter_file_out)+1, &read_fds, NULL, NULL, NULL);
 		DPRINTF("%s: finished select(): status=%d errno=%d\n", __FUNCTION__, status, errno);
 	}
 	/* Now reading should be fine */
 	DPRINTF("%s %d %x: Reading %lu for length\n", __FUNCTION__, p->pid, transaction_token, sizeof(filtered_len));
-	status = read(usb_packet_filter_fd_out, &filtered_len, sizeof(filtered_len));
+	status = fread(&filtered_len, sizeof(filtered_len), 1, usb_packet_filter_file_out);
 	DPRINTF("%s %d %x: Read %d\n", __FUNCTION__, p->pid, transaction_token, filtered_len);
-	if ((status == -1) || (status != sizeof(filtered_len)))
-		error_report("%s: reading packetlen on fd %d failed (%d): %s",
-				__FUNCTION__, usb_packet_filter_fd_out,
+	if ((status == -1) || (status != 1))
+		error_report("%s: reading packetlen on stream %p failed (%d): %s",
+				__FUNCTION__, usb_packet_filter_file_out,
 				status, strerror(errno));
 	
 	if ((filtered_len < 0) || (filtered_len > (p->len)))
@@ -898,11 +915,13 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 				filtered_len, p->len);
 	
 	/* Then read the packet data and check for errors */
-	status = read(usb_packet_filter_fd_out, p, filtered_len);
-	if ((status == -1) || (status != filtered_len))
-		error_report("%s: reading packet (%d) data on fd %d failed (%d): %s",
-				__FUNCTION__, filtered_len, usb_packet_filter_fd_out,
-				status, strerror(errno));
+	if (filtered_len > 0) {
+		status = fread(p, filtered_len, 1, usb_packet_filter_file_out);
+		if ((status == -1) || (status != 1))
+			error_report("%s: reading packet (%d) data on stream %p failed (%d): %s",
+					__FUNCTION__, filtered_len, usb_packet_filter_file_out,
+					status, strerror(errno));
+	}
 	
 	
 	return p;

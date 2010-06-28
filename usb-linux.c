@@ -842,19 +842,52 @@ static USBPacket *
 usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 {
 	int status;
+	int filtered_len;
 	
-	DPRINTF("filtering packet %p (%u)", p, transaction_token);
+	DPRINTF("filtering packet %d@%p (token: %x) len: %d\n", p->pid, p, transaction_token, p->len);
 	assert (usb_packet_is_filter_setup() == TRUE);
-
+	
 	
 	/* Pipe the packet to the filter filedescriptor */
 	/* Note that .in is the input for the filter, thus we write to it */
-	status = write(usb_packet_filter_fd_in, p, p->len);
-	if (status == -1)
-		error_report("%s: writing packet (%d) data on fd %d failed (%d): %s",
-				__FUNCTION__, p->len, usb_packet_filter_fd_in,
-				status, strerror(errno));
+	/* We have a simple protocol for communicating with the outside world:
+	 * | length | payload |
+	 * */
+	/* We might want to check status for errors */
+	status = write(usb_packet_filter_fd_in, &p->len, sizeof(p->len));
+	
+	/* write()ing 0 bytes might be unspecified */
+	if (p->len != 0) {			
+		status = write(usb_packet_filter_fd_in, p, p->len);
+		if (status == -1)
+			error_report("%s: writing packet (%d) data on fd %d failed (%d): %s",
+					__FUNCTION__, p->len, usb_packet_filter_fd_in,
+					status, strerror(errno));
+	}
+	
+	
+	
 	/* Read the filter packet back from the filter filedescriptor */
+	/* First read the expected data length and check for errors */
+	DPRINTF("%s %d %x: Reading %lu for length\n", __FUNCTION__, p->pid, transaction_token, sizeof(filtered_len));
+	status = read(usb_packet_filter_fd_out, &filtered_len, sizeof(filtered_len));
+	DPRINTF("%s %d %x: Read %d\n", __FUNCTION__, p->pid, transaction_token, filtered_len);
+	if ((status == -1) || (status != sizeof(filtered_len)))
+		error_report("%s: reading packetlen on fd %d failed (%d): %s",
+				__FUNCTION__, usb_packet_filter_fd_out,
+				status, strerror(errno));
+	
+	if ((filtered_len < 0) || (filtered_len > sizeof(p->data)))
+		error_report("read len=%d :( That's not [0, %lu] and we'll probably crash",
+				filtered_len, sizeof(USBPacket));
+	
+	/* Then read the packet data and check for errors */
+	status = read(usb_packet_filter_fd_out, p, filtered_len);
+	if ((status == -1) || (status != filtered_len))
+		error_report("%s: reading packet (%d) data on fd %d failed (%d): %s",
+				__FUNCTION__, filtered_len, usb_packet_filter_fd_out,
+				status, strerror(errno));
+	
 	
 	return p;
 }

@@ -854,7 +854,9 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 	 * | length | payload |
 	 * */
 	/* We might want to check status for errors */
+	DPRINTF("%s %d %x: Writing %lu for length\n", __FUNCTION__, p->pid, transaction_token, sizeof(p->len));
 	status = write(usb_packet_filter_fd_in, &p->len, sizeof(p->len));
+	DPRINTF("%s %d %x: written %d for length: %d\n", __FUNCTION__, p->pid, transaction_token, p->len, status);
 	
 	/* write()ing 0 bytes might be unspecified */
 	if (p->len != 0) {			
@@ -877,9 +879,9 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 				__FUNCTION__, usb_packet_filter_fd_out,
 				status, strerror(errno));
 	
-	if ((filtered_len < 0) || (filtered_len > sizeof(p->data)))
-		error_report("read len=%d :( That's not [0, %lu] and we'll probably crash",
-				filtered_len, sizeof(USBPacket));
+	if ((filtered_len < 0) || (filtered_len > (p->len)))
+		error_report("read len=%d :( That's not [0, %d] and we'll probably crash",
+				filtered_len, p->len);
 	
 	/* Then read the packet data and check for errors */
 	status = read(usb_packet_filter_fd_out, p, filtered_len);

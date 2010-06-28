@@ -36,6 +36,7 @@
 
 #include <dirent.h>
 #include <sys/ioctl.h>
+#include <sys/select.h>
 #include <signal.h>
 #include <stdint.h>
 #include <string.h>
@@ -843,6 +844,7 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 {
 	int status;
 	int filtered_len;
+	fd_set read_fds;
 	
 	DPRINTF("filtering packet %d@%p (token: %x) len: %d\n", p->pid, p, transaction_token, p->len);
 	assert (usb_packet_is_filter_setup() == TRUE);
@@ -871,6 +873,18 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 	
 	/* Read the filter packet back from the filter filedescriptor */
 	/* First read the expected data length and check for errors */
+	
+	/* We do a select() to catch Interrupted Syscalls */
+	FD_ZERO(&read_fds);
+	FD_SET(usb_packet_filter_fd_out, &read_fds);
+	errno = EINTR;
+	while(errno == EINTR) {
+		errno = 0;
+		DPRINTF("%s: selecting\n", __FUNCTION__);
+		status = select(usb_packet_filter_fd_out+1, &read_fds, NULL, NULL, NULL);
+		DPRINTF("%s: finished select(): status=%d errno=%d\n", __FUNCTION__, status, errno);
+	}
+	/* Now reading should be fine */
 	DPRINTF("%s %d %x: Reading %lu for length\n", __FUNCTION__, p->pid, transaction_token, sizeof(filtered_len));
 	status = read(usb_packet_filter_fd_out, &filtered_len, sizeof(filtered_len));
 	DPRINTF("%s %d %x: Read %d\n", __FUNCTION__, p->pid, transaction_token, filtered_len);

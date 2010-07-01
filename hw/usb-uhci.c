@@ -31,7 +31,7 @@
 #include "qemu-timer.h"
 #include "usb-uhci.h"
 
-//#define DEBUG
+//#define DEBUG_uhci
 //#define DEBUG_DUMP_DATA
 
 #define UHCI_CMD_FGR      (1 << 4)
@@ -70,8 +70,22 @@
 
 #define NB_PORTS 2
 
+#ifdef DEBUG_uhci
+#define DPRINTF printf
 
+static const char *pid2str(int pid)
+{
+    switch (pid) {
+    case USB_TOKEN_SETUP: return "SETUP";
+    case USB_TOKEN_IN:    return "IN";
+    case USB_TOKEN_OUT:   return "OUT";
+    }
+    return "?";
+}
+
+#else
 #define DPRINTF(...)
+#endif
 
 #ifdef DEBUG_DUMP_DATA
 static void dump_data(const uint8_t *data, int len)

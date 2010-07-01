@@ -261,6 +261,8 @@ void usb_host_info(Monitor *mon);
 /* for now in usb-linux.c, feel free to port */
 int usb_packet_filter_setup(const char *filename);
 int usb_packet_filter_remove(void);
+int usb_packet_write_to_file(USBPacket *p, FILE* to_pipe);
+int usb_packet_read_from_file(USBPacket *p, FILE* from_pipe);
 
 /* usb-hid.c */
 void usb_hid_datain_cb(USBDevice *dev, void *opaque, void (*datain)(void *));

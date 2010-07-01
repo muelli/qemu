@@ -752,6 +752,7 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
 int
 usb_packet_filter_setup (const char* filename)
 {
+	/* FIXME: Migrate to using usb_packet_filter_setup_fds */
 	const int BUFSIZE = 1024;
 	char buf[BUFSIZE];
 	int fd_in, fd_out;
@@ -842,6 +843,77 @@ usb_packet_is_filter_setup (void)
 		return FALSE;
 }
 
+int
+usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
+{
+	int status;
+	int filtered_len;
+	fd_set read_fds;
+	
+	/* First read the expected data length and check for errors */
+	
+	/* We do a select() to catch Interrupted Syscalls */
+	FD_ZERO(&read_fds);
+	FD_SET(fileno(from_pipe), &read_fds);
+	errno = EINTR;
+	while(errno == EINTR) {
+		errno = 0;
+		DPRINTF("%s: selecting\n", __FUNCTION__);
+		status = select(fileno(from_pipe)+1, &read_fds, NULL, NULL, NULL);
+		DPRINTF("%s: finished select(): status=%d errno=%d\n", __FUNCTION__, status, errno);
+	}
+	/* Now reading should be fine */
+	DPRINTF("%s %d: Reading %lu for length\n", __FUNCTION__, p->pid, sizeof(filtered_len));
+	status = fread(&filtered_len, sizeof(filtered_len), 1, from_pipe);
+	DPRINTF("%s %d: Read %d\n", __FUNCTION__, p->pid, filtered_len);
+	if ((status == -1) || (status != 1))
+		error_report("%s: reading packetlen on stream %p failed (%d): %s",
+				__FUNCTION__, from_pipe,
+				status, strerror(errno));
+	
+	if ((filtered_len < 0) || (filtered_len > (p->len)))
+		error_report("read len=%d :( That's not [0, %d] and we'll probably crash",
+				filtered_len, p->len);
+	
+	/* Then read the packet data and check for errors */
+	if (filtered_len > 0) {
+		status = fread(p, filtered_len, 1, from_pipe);
+		if ((status == -1) || (status != 1))
+			error_report("%s: reading packet (%d) data on stream %p failed (%d): %s",
+					__FUNCTION__, filtered_len, from_pipe,
+					status, strerror(errno));
+	}
+	
+	
+	return status;
+}
+
+int
+usb_packet_write_to_file(USBPacket *p, FILE* to_pipe)
+{
+	int status;
+	
+	/* Note that .in is the input for the filter, thus we write to it */
+	/* We have a simple protocol for communicating with the outside world:
+	 * | length | payload |
+	 * */
+	/* We might want to check status for errors */
+	DPRINTF("%s %d: Writing  %lu for length\n", __FUNCTION__, p->pid, sizeof(p->len));
+	status = fwrite(&p->len, 1, sizeof(p->len), to_pipe);
+	status = fflush(usb_packet_filter_file_in);
+	DPRINTF("%s %d: written %d. Status: %d\n", __FUNCTION__, p->pid, p->len, status);
+	/* write()ing 0 bytes might be unspecified */
+	if (p->len != 0) {			
+		status = fwrite(p, p->len, 1, usb_packet_filter_file_in);
+		if (status == -1)
+			error_report("%s: writing packet (%d) data on stream %p failed (%d): %s",
+					__FUNCTION__, p->len, to_pipe,
+					status, strerror(errno));
+		status = fflush(to_pipe);
+	}
+	
+	return status;
+}
 
 
 /**
@@ -859,8 +931,6 @@ static USBPacket *
 usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 {
 	int status;
-	int filtered_len;
-	fd_set read_fds;
 	
 	DPRINTF("filtering packet %d@%p (token: %x) len: %d devaddr: %u devep: %u\n",
 				p->pid, p, transaction_token, p->len, p->devaddr, p->devep);
@@ -868,61 +938,13 @@ usb_packet_filter (USBPacket *p, uint32_t transaction_token)
 	
 	
 	/* Pipe the packet to the filter filedescriptor */
+	status = usb_packet_write_to_file(p, usb_packet_filter_file_in);
+	
 	/* Note that .in is the input for the filter, thus we write to it */
 	/* We have a simple protocol for communicating with the outside world:
 	 * | length | payload |
 	 * */
-	/* We might want to check status for errors */
-	DPRINTF("%s %d %x: Writing  %lu for length\n", __FUNCTION__, p->pid, transaction_token, sizeof(p->len));
-	status = fwrite(&p->len, 1, sizeof(p->len), usb_packet_filter_file_in);
-	status = fflush(usb_packet_filter_file_in);
-	DPRINTF("%s %d %x: written %d. Status: %d\n", __FUNCTION__, p->pid, transaction_token, p->len, status);
-	/* write()ing 0 bytes might be unspecified */
-	if (p->len != 0) {			
-		status = fwrite(p, p->len, 1, usb_packet_filter_file_in);
-		if (status == -1)
-			error_report("%s: writing packet (%d) data on stream %p failed (%d): %s",
-					__FUNCTION__, p->len, usb_packet_filter_file_in,
-					status, strerror(errno));
-		status = fflush(usb_packet_filter_file_in);
-	}
-	
-	
-	/* Read the filter packet back from the filter filedescriptor */
-	/* First read the expected data length and check for errors */
-	
-	/* We do a select() to catch Interrupted Syscalls */
-	FD_ZERO(&read_fds);
-	FD_SET(fileno(usb_packet_filter_file_out), &read_fds);
-	errno = EINTR;
-	while(errno == EINTR) {
-		errno = 0;
-		DPRINTF("%s: selecting\n", __FUNCTION__);
-		status = select(fileno(usb_packet_filter_file_out)+1, &read_fds, NULL, NULL, NULL);
-		DPRINTF("%s: finished select(): status=%d errno=%d\n", __FUNCTION__, status, errno);
-	}
-	/* Now reading should be fine */
-	DPRINTF("%s %d %x: Reading %lu for length\n", __FUNCTION__, p->pid, transaction_token, sizeof(filtered_len));
-	status = fread(&filtered_len, sizeof(filtered_len), 1, usb_packet_filter_file_out);
-	DPRINTF("%s %d %x: Read %d\n", __FUNCTION__, p->pid, transaction_token, filtered_len);
-	if ((status == -1) || (status != 1))
-		error_report("%s: reading packetlen on stream %p failed (%d): %s",
-				__FUNCTION__, usb_packet_filter_file_out,
-				status, strerror(errno));
-	
-	if ((filtered_len < 0) || (filtered_len > (p->len)))
-		error_report("read len=%d :( That's not [0, %d] and we'll probably crash",
-				filtered_len, p->len);
-	
-	/* Then read the packet data and check for errors */
-	if (filtered_len > 0) {
-		status = fread(p, filtered_len, 1, usb_packet_filter_file_out);
-		if ((status == -1) || (status != 1))
-			error_report("%s: reading packet (%d) data on stream %p failed (%d): %s",
-					__FUNCTION__, filtered_len, usb_packet_filter_file_out,
-					status, strerror(errno));
-	}
-	
+	status = usb_packet_read_from_file(p, usb_packet_filter_file_out);
 	
 	return p;
 }

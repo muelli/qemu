@@ -259,6 +259,13 @@ USBDevice *usb_host_device_open(const char *devname);
 int usb_host_device_close(const char *devname);
 void usb_host_info(Monitor *mon);
 /* for now in usb-linux.c, feel free to port */
+typedef struct _USBFilterResult {
+	FILE* filter_file_from_qemu;
+	FILE* filter_file_to_qemu;
+	int error;
+} USBFilterResult;
+USBFilterResult usb_packet_filter_setup_fds (const char* filename);
+
 int usb_packet_filter_setup(const char *filename);
 int usb_packet_filter_remove(void);
 int usb_packet_write_to_file(USBPacket *p, FILE* to_pipe);

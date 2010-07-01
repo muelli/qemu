@@ -739,6 +739,87 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
 
 
 
+
+
+
+//typedef struct _USBFilterResult {
+//	FILE* filter_file_from_qemu;
+//	FILE* filter_file_to_qemu;
+//	int error;
+//} USBFilterResult;
+
+/**
+ * usb_packet_filter_setup_fds:
+ * @filename: The filename to create the named pipes from
+ * 
+ * Opens @filename.in and @filename.out for further use.
+ * Note that you have to create those first.
+ * Also note, that .in and .out is to be viewed from the filters point of view:
+ * The filter reads from the .in pipe, thus we (QEmu) *write* it.
+ * Returns a #USBFilterResult with the file streams. The error field is set to a non-zero
+ * value on failure. 
+ */
+USBFilterResult
+usb_packet_filter_setup_fds (const char* filename)
+{
+	const int BUFSIZE = 1024;
+	char buf[BUFSIZE];
+	int fd_in, fd_out;
+	FILE *file_in, *file_out;
+	USBFilterResult result = {
+			.error = 0,
+			.filter_file_from_qemu = NULL,
+			.filter_file_to_qemu = NULL,
+	};
+	
+	/* Just assert the filename is short enough */
+	snprintf(buf, sizeof(buf), "%s.in", filename);
+	error_report("Trying to open %s, please read from that pipe", buf); 
+	if ((fd_in = open(buf, O_WRONLY | O_NOCTTY | O_NOFOLLOW)) == -1) {
+		error_report("Error opening %s for writing: %d - %s\n"
+				"Have you created a FIFO (using mkfifo)?", buf,
+				errno, strerror(errno));
+		result.error = -1;
+		return result;
+	}
+	if ((file_in = fdopen(fd_in, "w")) == NULL) {
+		error_report("Error fdopening %d (%s) for writing: %d - (%p) %s\n",
+					fd_in, buf, errno, file_in, strerror(errno));
+		result.error = -1;
+		return result;
+	}
+	
+
+	
+	snprintf(buf, sizeof(buf), "%s.out", filename);
+	error_report("Trying to open %s, please write to that pipe", buf);
+	if ((fd_out = open(buf, O_RDONLY | O_NOCTTY | O_NOFOLLOW)) == -1) {
+		error_report("Error opening %s for reading: %d - %s\n"
+				"Have you created a FIFO (using mkfifo)?", buf,
+				errno, strerror(errno));
+		result.error = -2;
+		return result;
+	}
+	if ((file_out = fdopen(fd_out, "r")) == NULL) {
+		error_report("Error fdopening %d (%s) for reading: %d - (%p) %s\n",
+					fd_in, buf, errno, file_out, strerror(errno));
+		result.error = -2;
+		return result;
+	}
+	
+	/* Make the streams fully unbuffered */
+	setvbuf(file_in, NULL, _IONBF, 0);
+	setvbuf(file_out, NULL, _IONBF, 0);
+	
+	/* Set the obtained file streams in the static variables */
+	result.filter_file_from_qemu = file_in;
+	result.filter_file_to_qemu = file_out;
+	result.error = 0;
+	return result;
+}
+
+
+
 /**
  * usb_packet_filter_setup:
  * @filename: The filename to create the named pipes from
@@ -751,51 +832,17 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
  */
 int
 usb_packet_filter_setup (const char* filename)
-{
-	/* FIXME: Migrate to using usb_packet_filter_setup_fds */
-	const int BUFSIZE = 1024;
-	char buf[BUFSIZE];
-	int fd_in, fd_out;
-	FILE *file_in, *file_out;
+{	
+	USBFilterResult fds = usb_packet_filter_setup_fds(filename);
 	
-	/* Just assert the filename is short enough */
-	snprintf(buf, sizeof(buf), "%s.in", filename);
-	error_report("Trying to open %s, please read from that pipe", buf); 
-	if ((fd_in = open(buf, O_WRONLY | O_NOCTTY | O_NOFOLLOW)) == -1) {
-		error_report("Error opening %s for writing: %d - %s\n"
-				"Have you created a FIFO (using mkfifo)?", buf, errno, strerror(errno));
-		return -1;
+	if (fds.error < 0)
+		error_report("Error setting up usb packet filter for %s: %d", filename, fds.error);
+	else {	
+		/* Set the obtained file streams in the static variables */
+		usb_packet_filter_file_in  = fds.filter_file_to_qemu;
+		usb_packet_filter_file_out = fds.filter_file_from_qemu;
 	}
-	if ((file_in = fdopen(fd_in, "w")) == NULL) {
-		error_report("Error fdopening %d (%s) for writing: %d - (%p) %s\n",
-					fd_in, buf, errno, file_in, strerror(errno));
-		return -1;		
-	}
-	
-
-	
-	snprintf(buf, sizeof(buf), "%s.out", filename);
-	error_report("Trying to open %s, please write to that pipe", buf);
-	if ((fd_out = open(buf, O_RDONLY | O_NOCTTY | O_NOFOLLOW)) == -1) {
-		error_report("Error opening %s for reading: %d - %s\n"
-				"Have you created a FIFO (using mkfifo)?", buf, errno, strerror(errno));
-		return -2;
-	}
-	if ((file_out = fdopen(fd_out, "r")) == NULL) {
-		error_report("Error fdopening %d (%s) for reading: %d - (%p) %s\n",
-					fd_in, buf, errno, file_out, strerror(errno));
-		return -2;
-	}
-	
-	/* Make the streams fully unbuffered */
-	setvbuf(file_in, NULL, _IONBF, 0);
-	setvbuf(file_out, NULL, _IONBF, 0);
-	
-	/* Set the obtained file streams in the static variables */
-	usb_packet_filter_file_in  = file_in;
-	usb_packet_filter_file_out = file_out;
-	
-	return 0;
+	return fds.error;
 }
 
 

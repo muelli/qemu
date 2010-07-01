@@ -740,38 +740,31 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
 
 
 
-
-
-//typedef struct _USBFilterResult {
-//	FILE* filter_file_from_qemu;
-//	FILE* filter_file_to_qemu;
-//	int error;
-//} USBFilterResult;
-
 /**
  * usb_packet_filter_setup_fds:
  * @filename: The filename to create the named pipes from
+ * @filter_file_from_qemu: A pointer to an allocated FILE* which will be used
+ * 						   to write the packets out
+ * @filter_file_to_qemu: A pointer to an allocated FILE* which will be used
+ *                       to read packets back in
  * 
  * Opens @filename.in and @filename.out for further use.
  * Note that you have to create those first.
  * Also note, that .in and .out is to be viewed from the filters point of view:
  * The filter reads from the .in pipe, thus we (QEmu) *write* it.
- * Returns a #USBFilterResult with the file streams. The error field is set to a non-zero
- * value on failure. 
+ * 
+ * Returns: an integer as status code, non-zero on failure.
  */
-USBFilterResult
-usb_packet_filter_setup_fds (const char* filename)
+int
+usb_packet_filter_setup_fds (const char* filename,
+							 FILE** filter_file_from_qemu,
+							 FILE** filter_file_to_qemu)
 {
 	const int BUFSIZE = 1024;
 	char buf[BUFSIZE];
 	int fd_in, fd_out;
-	FILE *file_in, *file_out;
-	USBFilterResult result = {
-			.error = 0,
-			.filter_file_from_qemu = NULL,
-			.filter_file_to_qemu = NULL,
-	};
-	
+	FILE *file_in, *file_out; 
+
 	/* Just assert the filename is short enough */
 	snprintf(buf, sizeof(buf), "%s.in", filename);
 	error_report("Trying to open %s, please read from that pipe", buf); 
@@ -779,14 +772,12 @@ usb_packet_filter_setup_fds (const char* filename)
 		error_report("Error opening %s for writing: %d - %s\n"
 				"Have you created a FIFO (using mkfifo)?", buf,
 				errno, strerror(errno));
-		result.error = -1;
-		return result;
+		return -1;
 	}
 	if ((file_in = fdopen(fd_in, "w")) == NULL) {
 		error_report("Error fdopening %d (%s) for writing: %d - (%p) %s\n",
 					fd_in, buf, errno, file_in, strerror(errno));
-		result.error = -1;
-		return result;
+		return -1;
 	}
 	
 
@@ -797,14 +788,12 @@ usb_packet_filter_setup_fds (const char* filename)
 		error_report("Error opening %s for reading: %d - %s\n"
 				"Have you created a FIFO (using mkfifo)?", buf,
 				errno, strerror(errno));
-		result.error = -2;
-		return result;
+		return -2;
 	}
 	if ((file_out = fdopen(fd_out, "r")) == NULL) {
 		error_report("Error fdopening %d (%s) for reading: %d - (%p) %s\n",
 					fd_in, buf, errno, file_out, strerror(errno));
-		result.error = -2;
-		return result;
+		return -2;
 	}
 	
 	/* Make the streams fully unbuffered */
@@ -812,10 +801,9 @@ usb_packet_filter_setup_fds (const char* filename)
 	setvbuf(file_out, NULL, _IONBF, 0);
 	
 	/* Set the obtained file streams in the static variables */
-	result.filter_file_from_qemu = file_in;
-	result.filter_file_to_qemu = file_out;
-	result.error = 0;
-	return result;
+	*filter_file_from_qemu = file_in;
+	*filter_file_to_qemu = file_out;
+	return 0;
 }
 
 
@@ -828,21 +816,24 @@ usb_packet_filter_setup_fds (const char* filename)
  * Note that you have to create those first.
  * Also note, that .in and .out is to be viewed from the filters point of view:
  * The filter reads from the .in pipe, thus we (QEmu) *write* it.
- * Returns 0 on success or a negative value on failure. 
+ * 
+ * Returns: 0 on success or a negative value on failure. 
  */
 int
 usb_packet_filter_setup (const char* filename)
 {	
-	USBFilterResult fds = usb_packet_filter_setup_fds(filename);
+	FILE* from_qemu;
+	FILE* to_qemu;
+	int error = usb_packet_filter_setup_fds(filename, &from_qemu, &to_qemu);
 	
-	if (fds.error < 0)
-		error_report("Error setting up usb packet filter for %s: %d", filename, fds.error);
+	if (error != 0)
+		error_report("Error setting up usb packet filter for %s: %d", filename, error);
 	else {	
 		/* Set the obtained file streams in the static variables */
-		usb_packet_filter_file_in  = fds.filter_file_to_qemu;
-		usb_packet_filter_file_out = fds.filter_file_from_qemu;
+		usb_packet_filter_file_in  = from_qemu;
+		usb_packet_filter_file_out = to_qemu;
 	}
-	return fds.error;
+	return error;
 }
 
 
@@ -878,7 +869,7 @@ usb_packet_filter_remove (void)
 /**
  * usb_packet_is_filter_setup:
  * 
- * Returns TRUE if the USB Packet Filter is set up.
+ * Returns: TRUE if the USB Packet Filter is set up.
  * FALSE otherwise. 
  */
 static int
@@ -890,6 +881,16 @@ usb_packet_is_filter_setup (void)
 		return FALSE;
 }
 
+/**
+ * usb_packet_read_from_file:
+ * @p: An allocated USB packet to be filled with the data from the pipe
+ * @from_pipe: The pipe to read the packet from.
+ * 
+ * The data can easily be decoded from the pipe, see usb_packet_write_to_file
+ * for details.
+ * 
+ * Returns: an integer as status code. For now it's "1" if successful.    
+ */
 int
 usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
 {
@@ -921,10 +922,12 @@ usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
 	if ((filtered_len < 0) || (filtered_len > (p->len)))
 		error_report("read len=%d :( That's not [0, %d] and we'll probably crash",
 				filtered_len, p->len);
+		/* qemu_realloc(&p->data, filtered_len); Doesn't necessarily work, b/c data might be an array inside some other structure as in bt_hid_device_s */
 	
 	/* Then read the packet data and check for errors */
 	if (filtered_len > 0) {
-		status = fread(p, filtered_len, 1, from_pipe);
+		status = fread(p->data, filtered_len, 1, from_pipe);
+		p->len = filtered_len;
 		if ((status == -1) || (status != 1))
 			error_report("%s: reading packet (%d) data on stream %p failed (%d): %s",
 					__FUNCTION__, filtered_len, from_pipe,
@@ -935,6 +938,19 @@ usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
 	return status;
 }
 
+
+/**
+ * usb_packet_write_to_file:
+ * @p: The USB Packet to write out
+ * @to_pipe: The pipe to write to
+ * 
+ * Writes the packet to the given filestream, ideally a non-buffered pipe.
+ * At first four (4) bytes will be written for the length of the packet (p->len).
+ * Then, if len>0, len bytes will be written with the packet data itself.
+ * FIXME: It's a question up to this state whether the whole USBPacket p is actually p->len big or whether only p->data is p->len big.  
+ * 
+ * This protocol might be subject to change, i.e. to include more details of the packet, i.e. all the fields of the USBPacket struct. 
+ */
 int
 usb_packet_write_to_file(USBPacket *p, FILE* to_pipe)
 {
@@ -947,11 +963,11 @@ usb_packet_write_to_file(USBPacket *p, FILE* to_pipe)
 	/* We might want to check status for errors */
 	DPRINTF("%s %d: Writing  %lu for length\n", __FUNCTION__, p->pid, sizeof(p->len));
 	status = fwrite(&p->len, 1, sizeof(p->len), to_pipe);
-	status = fflush(usb_packet_filter_file_in);
+	status = fflush(to_pipe);
 	DPRINTF("%s %d: written %d. Status: %d\n", __FUNCTION__, p->pid, p->len, status);
 	/* write()ing 0 bytes might be unspecified */
 	if (p->len != 0) {			
-		status = fwrite(p, p->len, 1, usb_packet_filter_file_in);
+		status = fwrite(p->data, p->len, 1, to_pipe);
 		if (status == -1)
 			error_report("%s: writing packet (%d) data on stream %p failed (%d): %s",
 					__FUNCTION__, p->len, to_pipe,

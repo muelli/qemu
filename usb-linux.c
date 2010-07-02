@@ -757,17 +757,17 @@ static int do_token_out(USBDevice *dev, USBPacket *p)
  */
 int
 usb_packet_filter_setup_fds (const char* filename,
-							 FILE** filter_file_from_qemu,
-							 FILE** filter_file_to_qemu)
+                             FILE** filter_file_from_qemu,
+                             FILE** filter_file_to_qemu)
 {
 	const int BUFSIZE = 1024;
 	char buf[BUFSIZE];
 	int fd_in, fd_out;
-	FILE *file_in, *file_out; 
+	FILE *file_in, *file_out;
 
 	/* Just assert the filename is short enough */
 	snprintf(buf, sizeof(buf), "%s.in", filename);
-	error_report("Trying to open %s, please read from that pipe", buf); 
+	error_report("Trying to open %s, please read from that pipe", buf);
 	if ((fd_in = open(buf, O_WRONLY | O_NOCTTY | O_NOFOLLOW)) == -1) {
 		error_report("Error opening %s for writing: %d - %s\n"
 				"Have you created a FIFO (using mkfifo)?", buf,

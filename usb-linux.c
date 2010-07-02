@@ -817,18 +817,18 @@ usb_packet_filter_setup_fds (const char* filename,
  * Also note, that .in and .out is to be viewed from the filters point of view:
  * The filter reads from the .in pipe, thus we (QEmu) *write* it.
  * 
- * Returns: 0 on success or a negative value on failure. 
+ * Returns: 0 on success or a negative value on failure.
  */
 int
 usb_packet_filter_setup (const char* filename)
-{	
+{
 	FILE* from_qemu;
 	FILE* to_qemu;
 	int error = usb_packet_filter_setup_fds(filename, &from_qemu, &to_qemu);
 	
 	if (error != 0)
 		error_report("Error setting up usb packet filter for %s: %d", filename, error);
-	else {	
+	else {
 		/* Set the obtained file streams in the static variables */
 		usb_packet_filter_file_in  = from_qemu;
 		usb_packet_filter_file_out = to_qemu;

@@ -882,6 +882,17 @@ usb_packet_is_filter_setup (void)
 		return FALSE;
 }
 
+/**
+ * safe_read: Abstract obstacles coming with reading from a FILE stream
+ * @param data: A pointer where data should be written to 
+ * @param length: The length to be read
+ * @param file: The FILE Stream to fread from
+ * @return: An integer indicating an error situation (currently, the return
+ * 			code of fflush is returned, thus non-zero indicates an error)
+ * 
+ * This function will print an error message and set errno if something went
+ * wrong
+ */
 static int
 safe_read (void *data, size_t length, FILE* file)
 {
@@ -943,6 +954,14 @@ usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
 	return status;
 }
 
+/**
+ * safe_write: Abstracts obstacles that come with writing to a FILE stream
+ * @param data: The data to be written
+ * @param length: The length of the data to be written 
+ * @param file: The file to be written to
+ * @return: An integer indicating an error. Currently, the result of fflush is
+ * returned, thus non-zero mean an error.
+ */
 static int
 safe_write (void *data, size_t length, FILE* file)
 {
@@ -955,6 +974,7 @@ safe_write (void *data, size_t length, FILE* file)
 	status = fflush(file);
 	return status;
 }
+
 /**
  * usb_packet_write_to_file:
  * @p: The USB Packet to write out

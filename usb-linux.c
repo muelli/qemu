@@ -848,15 +848,15 @@ usb_packet_filter_setup (const char* filename)
  */
 int
 usb_packet_filter_remove (void)
-{	
-	if (fclose(usb_packet_filter_file_in) == 0)
+{
+	if (usb_packet_filter_file_in && fclose(usb_packet_filter_file_in) == 0)
 		usb_packet_filter_file_in = NULL;
 	else
 		error_report("Error closing file-in %p: %d - %s",
 				usb_packet_filter_file_in, errno, strerror(errno));
 
 
-	if (fclose(usb_packet_filter_file_out) == 0)
+	if (usb_packet_filter_file_out && fclose(usb_packet_filter_file_out) == 0)
 		usb_packet_filter_file_out = NULL;
 	else
 		error_report("Error closing fd-out %p: %d - %s",

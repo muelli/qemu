@@ -882,6 +882,19 @@ usb_packet_is_filter_setup (void)
 		return FALSE;
 }
 
+static int
+safe_read (void *data, size_t length, FILE* file)
+{
+	int status = fread(data, length, 1, file);
+	
+	if (status == -1) error_report("%s: read packet (%lu) data on stream %p "
+								   "failed (%d): %s",
+								   __FUNCTION__, length, file,
+								   status, strerror(errno));
+	status = fflush(file);
+	return status;
+}
+
 /**
  * usb_packet_read_from_file:
  * @p: An allocated USB packet to be filled with the data from the pipe
@@ -913,12 +926,8 @@ usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
 	}
 	/* Now reading should be fine */
 	DPRINTF("%s %d: Reading %lu for length\n", __FUNCTION__, p->pid, sizeof(filtered_len));
-	status = fread(&filtered_len, sizeof(filtered_len), 1, from_pipe);
+	status = safe_read(&filtered_len, sizeof(filtered_len), from_pipe);
 	DPRINTF("%s %d: Read %d\n", __FUNCTION__, p->pid, filtered_len);
-	if ((status == -1) || (status != 1))
-		error_report("%s: reading packetlen on stream %p failed (%d): %s",
-				__FUNCTION__, from_pipe,
-				status, strerror(errno));
 	
 	if ((filtered_len < 0) || (filtered_len > (p->len)))
 		error_report("read len=%d :( That's not [0, %d] and we'll probably crash",
@@ -927,14 +936,9 @@ usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
 	
 	/* Then read the packet data and check for errors */
 	if (filtered_len > 0) {
-		status = fread(p->data, filtered_len, 1, from_pipe);
+		status = safe_read(p->data, filtered_len, from_pipe);
 		p->len = filtered_len;
-		if ((status == -1) || (status != 1))
-			error_report("%s: reading packet (%d) data on stream %p failed (%d): %s",
-					__FUNCTION__, filtered_len, from_pipe,
-					status, strerror(errno));
 	}
-	
 	
 	return status;
 }

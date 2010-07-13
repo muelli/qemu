@@ -936,6 +936,9 @@ usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
 		DPRINTF("%s: finished select(): status=%d errno=%d\n", __FUNCTION__, status, errno);
 	}
 	/* Now reading should be fine */
+	status = safe_read(&p->pid, sizeof(p->pid), from_pipe);
+	status = safe_read(&p->devaddr, sizeof(p->devaddr), from_pipe);
+	status = safe_read(&p->devep, sizeof(p->devep), from_pipe);
 	DPRINTF("%s %d: Reading %lu for length\n", __FUNCTION__, p->pid, sizeof(filtered_len));
 	status = safe_read(&filtered_len, sizeof(filtered_len), from_pipe);
 	DPRINTF("%s %d: Read %d\n", __FUNCTION__, p->pid, filtered_len);
@@ -981,23 +984,29 @@ safe_write (void *data, size_t length, FILE* file)
  * @to_pipe: The pipe to write to
  * 
  * Writes the packet to the given filestream, ideally a non-buffered pipe.
- * At first four (4) bytes will be written for the length of the packet (p->len).
- * Then, if len>0, len bytes will be written with the packet data itself.
- * FIXME: It's a question up to this state whether the whole USBPacket p is actually p->len big or whether only p->data is p->len big.  
  * 
- * This protocol might be subject to change, i.e. to include more details of the packet, i.e. all the fields of the USBPacket struct. 
+ * The protocol is the following:
+ *  - pid 			(integer)
+ *  - devaddr		(uint8_t)
+ *  - devep			(uint8_t)
+ *  - data length	(int)
+ *  - data 			(as many as data length indicated)
+ * 
+ * Note that if length = 0, no data will be written.
+ * This represents every information (bar callbacks) conatained in an USBPacket
+ * data structure.
+ * 
+ * Returns the status of the write/flush operation (non-zero on failure). 
  */
 int
 usb_packet_write_to_file(USBPacket *p, FILE* to_pipe)
 {
 	int status;
 	
-	/* Note that .in is the input for the filter, thus we write to it */
-	/* We have a simple protocol for communicating with the outside world:
-	 * | length | payload |
-	 * */
-	/* We might want to check status for errors */
-	
+	/* We might want to check status for errors */	
+	status = safe_write(&p->pid, sizeof(p->pid), to_pipe);
+	status = safe_write(&p->devaddr, sizeof(p->devaddr), to_pipe);
+	status = safe_write(&p->devep, sizeof(p->devep), to_pipe);
 	
 	DPRINTF("%s %d: Writing  %lu for length\n", __FUNCTION__, p->pid, sizeof(p->len));
 	status = safe_write(&p->len, sizeof(p->len), to_pipe);

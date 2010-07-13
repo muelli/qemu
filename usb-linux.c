@@ -803,6 +803,7 @@ usb_packet_filter_setup_fds (const char* filename,
 	/* Set the obtained file streams in the static variables */
 	*filter_file_from_qemu = file_in;
 	*filter_file_to_qemu = file_out;
+	
 	return 0;
 }
 
@@ -938,7 +939,18 @@ usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
 	return status;
 }
 
-
+static int
+safe_write (void *data, size_t length, FILE* file)
+{
+	int status = fwrite(data, length, 1, file);
+	
+	if (status == -1) error_report("%s: writing packet (%lu) data on stream %p "
+								   "failed (%d): %s",
+								   __FUNCTION__, length, file,
+								   status, strerror(errno));
+	status = fflush(file);
+	return status;
+}
 /**
  * usb_packet_write_to_file:
  * @p: The USB Packet to write out
@@ -961,19 +973,14 @@ usb_packet_write_to_file(USBPacket *p, FILE* to_pipe)
 	 * | length | payload |
 	 * */
 	/* We might want to check status for errors */
+	
+	
 	DPRINTF("%s %d: Writing  %lu for length\n", __FUNCTION__, p->pid, sizeof(p->len));
-	status = fwrite(&p->len, 1, sizeof(p->len), to_pipe);
-	status = fflush(to_pipe);
+	status = safe_write(&p->len, sizeof(p->len), to_pipe);
 	DPRINTF("%s %d: written %d. Status: %d\n", __FUNCTION__, p->pid, p->len, status);
 	/* write()ing 0 bytes might be unspecified */
-	if (p->len != 0) {			
-		status = fwrite(p->data, p->len, 1, to_pipe);
-		if (status == -1)
-			error_report("%s: writing packet (%d) data on stream %p failed (%d): %s",
-					__FUNCTION__, p->len, to_pipe,
-					status, strerror(errno));
-		status = fflush(to_pipe);
-	}
+	if (p->len != 0)
+		status = safe_write(p->data, (size_t) p->len, to_pipe);
 	
 	return status;
 }

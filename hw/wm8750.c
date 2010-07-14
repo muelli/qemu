@@ -314,7 +314,7 @@ static void wm8750_event(i2c_slave *i2c, enum i2c_event event)
 #ifdef VERBOSE
         if (s->i2c_len < 2)
             printf("%s: message too short (%i bytes)\n",
-                            __FUNCTION__, s->i2c_len);
+                            __func__, s->i2c_len);
 #endif
         break;
     default:
@@ -366,7 +366,7 @@ static int wm8750_tx(i2c_slave *i2c, uint8_t data)
     uint16_t value;
 
     if (s->i2c_len >= 2) {
-        printf("%s: long message (%i bytes)\n", __FUNCTION__, s->i2c_len);
+        printf("%s: long message (%i bytes)\n", __func__, s->i2c_len);
 #ifdef VERBOSE
         return 1;
 #endif
@@ -552,7 +552,7 @@ static int wm8750_tx(i2c_slave *i2c, uint8_t data)
 
 #ifdef VERBOSE
     default:
-        printf("%s: unknown register %02x\n", __FUNCTION__, cmd);
+        printf("%s: unknown register %02x\n", __func__, cmd);
 #endif
     }
 

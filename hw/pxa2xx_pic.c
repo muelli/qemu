@@ -147,7 +147,7 @@ static uint32_t pxa2xx_pic_mem_read(void *opaque, target_phys_addr_t offset)
     case ICHP:	/* Highest Priority register */
         return pxa2xx_pic_highest(s);
     default:
-        printf("%s: Bad register offset " REG_FMT "\n", __FUNCTION__, offset);
+        printf("%s: Bad register offset " REG_FMT "\n", __func__, offset);
         return 0;
     }
 }
@@ -180,7 +180,7 @@ static void pxa2xx_pic_mem_write(void *opaque, target_phys_addr_t offset,
         s->priority[32 + ((offset - IPR32) >> 2)] = value & 0x8000003f;
         break;
     default:
-        printf("%s: Bad register offset " REG_FMT "\n", __FUNCTION__, offset);
+        printf("%s: Bad register offset " REG_FMT "\n", __func__, offset);
         return;
     }
     pxa2xx_pic_update(opaque);
@@ -207,7 +207,7 @@ static uint32_t pxa2xx_pic_cp_read(void *opaque, int op2, int reg, int crm)
     target_phys_addr_t offset;
 
     if (pxa2xx_cp_reg_map[reg] == -1) {
-        printf("%s: Bad register 0x%x\n", __FUNCTION__, reg);
+        printf("%s: Bad register 0x%x\n", __func__, reg);
         return 0;
     }
 
@@ -221,7 +221,7 @@ static void pxa2xx_pic_cp_write(void *opaque, int op2, int reg, int crm,
     target_phys_addr_t offset;
 
     if (pxa2xx_cp_reg_map[reg] == -1) {
-        printf("%s: Bad register 0x%x\n", __FUNCTION__, reg);
+        printf("%s: Bad register 0x%x\n", __func__, reg);
         return;
     }
 

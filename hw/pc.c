@@ -982,7 +982,7 @@ void pc_vga_init(PCIBus *pci_bus)
         if (pci_bus)
             pci_vmsvga_init(pci_bus);
         else
-            fprintf(stderr, "%s: vmware_vga: no PCI bus\n", __FUNCTION__);
+            fprintf(stderr, "%s: vmware_vga: no PCI bus\n", __func__);
     } else if (std_vga_enabled) {
         if (pci_bus) {
             pci_vga_init(pci_bus, 0, 0);

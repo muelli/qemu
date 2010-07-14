@@ -317,13 +317,13 @@ static void usb_bt_fifo_enqueue(struct usb_hci_in_fifo_s *fifo,
     if (off <= DFIFO_LEN_MASK) {
         if (off + len > DFIFO_LEN_MASK + 1 &&
                         (fifo->dsize = off + len) > (DFIFO_LEN_MASK + 1) * 2) {
-            fprintf(stderr, "%s: can't alloc %i bytes\n", __FUNCTION__, len);
+            fprintf(stderr, "%s: can't alloc %i bytes\n", __func__, len);
             exit(-1);
         }
         buf = fifo->data + off;
     } else {
         if (fifo->dlen > fifo->dsize) {
-            fprintf(stderr, "%s: can't alloc %i bytes\n", __FUNCTION__, len);
+            fprintf(stderr, "%s: can't alloc %i bytes\n", __func__, len);
             exit(-1);
         }
         buf = fifo->data + off - fifo->dsize;
@@ -496,7 +496,7 @@ static int usb_bt_handle_control(USBDevice *dev, int request, int value,
         ret = 0;
         if (value != qemu_bt_config_descriptor[0x5] && value != 0) {
             printf("%s: Wrong SET_CONFIGURATION request (%i)\n",
-                            __FUNCTION__, value);
+                            __func__, value);
             goto fail;
         }
         s->config = 1;
@@ -518,7 +518,7 @@ static int usb_bt_handle_control(USBDevice *dev, int request, int value,
                         (index == 1 && (value < 0 || value > 4)) ||
                         (index == 0 && value != 0)) {
             printf("%s: Wrong SET_INTERFACE request (%i, %i)\n",
-                            __FUNCTION__, index, value);
+                            __func__, index, value);
             goto fail;
         }
         s->altsetting = value;

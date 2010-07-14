@@ -53,12 +53,12 @@ int usb_host_device_close(const char *devname)
 
 int usb_packet_filter_setup(const char *filename)
 {
-	fprintf(stderr, "%s is not properly implemented\n", __FUNCTION__);
+	fprintf(stderr, "%s is not properly implemented\n", __func__);
 	return -1;
 }
 
 int usb_packet_filter_remove()
 {
-	fprintf(stderr, "%s is not properly implemented\n", __FUNCTION__);
+	fprintf(stderr, "%s is not properly implemented\n", __func__);
 	return -1;
 }

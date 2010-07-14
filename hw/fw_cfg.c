@@ -305,7 +305,7 @@ int fw_cfg_add_file(FWCfgState *s,  const char *dir, const char *filename,
              "%s/%s", dir, basename);
     for (i = 0; i < index; i++) {
         if (strcmp(s->files->f[index].name, s->files->f[i].name) == 0) {
-            FW_CFG_DPRINTF("%s: skip duplicate: %s\n", __FUNCTION__,
+            FW_CFG_DPRINTF("%s: skip duplicate: %s\n", __func__,
                            s->files->f[index].name);
             return 1;
         }
@@ -313,7 +313,7 @@ int fw_cfg_add_file(FWCfgState *s,  const char *dir, const char *filename,
 
     s->files->f[index].size   = cpu_to_be32(len);
     s->files->f[index].select = cpu_to_be16(FW_CFG_FILE_FIRST + index);
-    FW_CFG_DPRINTF("%s: #%d: %s (%d bytes)\n", __FUNCTION__,
+    FW_CFG_DPRINTF("%s: #%d: %s (%d bytes)\n", __func__,
                    index, s->files->f[index].name, len);
 
     s->files->count = cpu_to_be32(index+1);

@@ -128,7 +128,7 @@ static void n800_mmc_cs_cb(void *opaque, int line, int level)
      * which also both MMC slots connect.  */
     omap_mmc_enable((struct omap_mmc_s *) opaque, !level);
 
-    printf("%s: MMC slot %i active\n", __FUNCTION__, level + 1);
+    printf("%s: MMC slot %i active\n", __func__, level + 1);
 }
 
 static void n8x0_gpio_setup(struct n800_s *s)
@@ -403,7 +403,7 @@ struct mipid_s {
 static void mipid_reset(struct mipid_s *s)
 {
     if (!s->sleep)
-        fprintf(stderr, "%s: Display off\n", __FUNCTION__);
+        fprintf(stderr, "%s: Display off\n", __func__);
 
     s->pm = 0;
     s->cmd = 0;
@@ -429,7 +429,7 @@ static uint32_t mipid_txrx(void *opaque, uint32_t cmd, int len)
     uint8_t ret;
 
     if (len > 9)
-        hw_error("%s: FIXME: bad SPI word width %i\n", __FUNCTION__, len);
+        hw_error("%s: FIXME: bad SPI word width %i\n", __func__, len);
 
     if (s->p >= ARRAY_SIZE(s->resp))
         ret = 0;
@@ -552,11 +552,11 @@ static uint32_t mipid_txrx(void *opaque, uint32_t cmd, int len)
 
     case 0x28:	/* DISPOFF */
         s->onoff = 0;
-        fprintf(stderr, "%s: Display off\n", __FUNCTION__);
+        fprintf(stderr, "%s: Display off\n", __func__);
         break;
     case 0x29:	/* DISPON */
         s->onoff = 1;
-        fprintf(stderr, "%s: Display on\n", __FUNCTION__);
+        fprintf(stderr, "%s: Display on\n", __func__);
         break;
 
     case 0x2a:	/* CASET */
@@ -643,7 +643,7 @@ static uint32_t mipid_txrx(void *opaque, uint32_t cmd, int len)
 
     default:
     bad_cmd:
-        fprintf(stderr, "%s: unknown command %02x\n", __FUNCTION__, s->cmd);
+        fprintf(stderr, "%s: unknown command %02x\n", __func__, s->cmd);
         break;
     }
 

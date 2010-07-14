@@ -91,7 +91,7 @@ USBDevice *usb_create(USBBus *bus, const char *name)
         if (!bus)
             return NULL;
         fprintf(stderr, "%s: no bus specified, using \"%s\" for \"%s\"\n",
-                __FUNCTION__, bus->qbus.name, name);
+                __func__, bus->qbus.name, name);
     }
 #endif
 

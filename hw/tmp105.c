@@ -71,7 +71,7 @@ void tmp105_set(i2c_slave *i2c, int temp)
 
     if (temp >= 128000 || temp < -128000) {
         fprintf(stderr, "%s: values is out of range (%i.%03i C)\n",
-                        __FUNCTION__, temp / 1000, temp % 1000);
+                        __func__, temp / 1000, temp % 1000);
         exit(-1);
     }
 
@@ -122,7 +122,7 @@ static void tmp105_write(TMP105State *s)
 
     case 1:	/* Configuration */
         if (s->buf[0] & ~s->config & (1 << 0))			/* SD */
-            printf("%s: TMP105 shutdown\n", __FUNCTION__);
+            printf("%s: TMP105 shutdown\n", __func__);
         s->config = s->buf[0];
         s->faults = tmp105_faultq[(s->config >> 3) & 3];	/* F */
         tmp105_alarm_update(s);

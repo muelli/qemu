@@ -239,7 +239,7 @@ static int net_rx_ok(VLANClientState *nc)
 
     if (rc == rp || RING_REQUEST_CONS_OVERFLOW(&netdev->rx_ring, rc)) {
 	xen_be_printf(&netdev->xendev, 2, "%s: no rx buffers (%d/%d)\n",
-		      __FUNCTION__, rc, rp);
+		      __func__, rc, rp);
 	return 0;
     }
     return 1;

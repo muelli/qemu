@@ -931,17 +931,17 @@ usb_packet_read_from_file(USBPacket *p, FILE* from_pipe)
 	errno = EINTR;
 	while(errno == EINTR) {
 		errno = 0;
-		DPRINTF("%s: selecting\n", __FUNCTION__);
+		DPRINTF("%s: selecting\n", __func__);
 		status = select(fileno(from_pipe)+1, &read_fds, NULL, NULL, NULL);
-		DPRINTF("%s: finished select(): status=%d errno=%d\n", __FUNCTION__, status, errno);
+		DPRINTF("%s: finished select(): status=%d errno=%d\n", __func__, status, errno);
 	}
 	/* Now reading should be fine */
 	status = safe_read(&p->pid, sizeof(p->pid), from_pipe);
 	status = safe_read(&p->devaddr, sizeof(p->devaddr), from_pipe);
 	status = safe_read(&p->devep, sizeof(p->devep), from_pipe);
-	DPRINTF("%s %d: Reading %lu for length\n", __FUNCTION__, p->pid, sizeof(filtered_len));
+	DPRINTF("%s %d: Reading %lu for length\n", __func__, p->pid, sizeof(filtered_len));
 	status = safe_read(&filtered_len, sizeof(filtered_len), from_pipe);
-	DPRINTF("%s %d: Read %d\n", __FUNCTION__, p->pid, filtered_len);
+	DPRINTF("%s %d: Read %d\n", __func__, p->pid, filtered_len);
 	
 	if ((filtered_len < 0) || (filtered_len > (p->len)))
 		error_report("read len=%d :( That's not [0, %d] and we'll probably crash",
@@ -1008,9 +1008,9 @@ usb_packet_write_to_file(USBPacket *p, FILE* to_pipe)
 	status = safe_write(&p->devaddr, sizeof(p->devaddr), to_pipe);
 	status = safe_write(&p->devep, sizeof(p->devep), to_pipe);
 	
-	DPRINTF("%s %d: Writing  %lu for length\n", __FUNCTION__, p->pid, sizeof(p->len));
+	DPRINTF("%s %d: Writing  %lu for length\n", __func__, p->pid, sizeof(p->len));
 	status = safe_write(&p->len, sizeof(p->len), to_pipe);
-	DPRINTF("%s %d: written %d. Status: %d\n", __FUNCTION__, p->pid, p->len, status);
+	DPRINTF("%s %d: written %d. Status: %d\n", __func__, p->pid, p->len, status);
 	/* write()ing 0 bytes might be unspecified */
 	if (p->len != 0)
 		status = safe_write(p->data, (size_t) p->len, to_pipe);
@@ -1098,7 +1098,7 @@ static int usb_host_handle_packet(USBDevice *s, USBPacket *p)
         break;
         
     default:
-		/* fprintf(stderr, "%s: Unknown msg: %d (%x)\n", __FUNCTION__, p->pid, p->pid); */
+		/* fprintf(stderr, "%s: Unknown msg: %d (%x)\n", __func__, p->pid, p->pid); */
     	/* Nobody has handled the packet yet. Maybe it's a token operation handled below */
     	break;
     }

@@ -84,7 +84,7 @@ static void static_write(void *opaque, target_phys_addr_t offset,
 {
 #ifdef SPY
     printf("%s: value %08lx written at " PA_FMT "\n",
-                    __FUNCTION__, value, offset);
+                    __func__, value, offset);
 #endif
 }
 

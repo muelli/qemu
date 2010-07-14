@@ -1739,7 +1739,7 @@ static int pci_add_option_rom(PCIDevice *pdev)
     size = get_image_size(path);
     if (size < 0) {
         error_report("%s: failed to find romfile \"%s\"",
-                     __FUNCTION__, pdev->romfile);
+                     __func__, pdev->romfile);
         return -1;
     }
     if (size & (size - 1)) {

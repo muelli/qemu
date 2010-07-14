@@ -44,7 +44,7 @@
 
 #define LOG(msg, ...) do { \
     fprintf(stderr, "%s:%s():L%d: " msg "\n", \
-            __FILE__, __FUNCTION__, __LINE__, ## __VA_ARGS__); \
+            __FILE__, __func__, __LINE__, ## __VA_ARGS__); \
 } while(0)
 
 /* This is all part of the "official" NBD API */

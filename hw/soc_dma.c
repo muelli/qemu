@@ -270,7 +270,7 @@ void soc_dma_port_add_fifo(struct soc_dma_s *soc, target_phys_addr_t virt_base,
                             entry->addr + entry->u.mem.size > virt_base) {
                 fprintf(stderr, "%s: FIFO at " TARGET_FMT_lx
                                 " collides with RAM region at " TARGET_FMT_lx
-                                "-" TARGET_FMT_lx "\n", __FUNCTION__,
+                                "-" TARGET_FMT_lx "\n", __func__,
                                 (target_ulong) virt_base,
                                 (target_ulong) entry->addr, (target_ulong)
                                 (entry->addr + entry->u.mem.size));
@@ -285,7 +285,7 @@ void soc_dma_port_add_fifo(struct soc_dma_s *soc, target_phys_addr_t virt_base,
                 if (entry->addr == virt_base && entry->u.fifo.out == out) {
                     fprintf(stderr, "%s: FIFO at " TARGET_FMT_lx
                                     " collides FIFO at " TARGET_FMT_lx "\n",
-                                    __FUNCTION__, (target_ulong) virt_base,
+                                    __func__, (target_ulong) virt_base,
                                     (target_ulong) entry->addr);
                     exit(-1);
                 }
@@ -323,7 +323,7 @@ void soc_dma_port_add_mem(struct soc_dma_s *soc, uint8_t *phys_base,
                              entry->addr + entry->u.mem.size > virt_base)) {
                 fprintf(stderr, "%s: RAM at " TARGET_FMT_lx "-" TARGET_FMT_lx
                                 " collides with RAM region at " TARGET_FMT_lx
-                                "-" TARGET_FMT_lx "\n", __FUNCTION__,
+                                "-" TARGET_FMT_lx "\n", __func__,
                                 (target_ulong) virt_base,
                                 (target_ulong) (virt_base + size),
                                 (target_ulong) entry->addr, (target_ulong)
@@ -338,7 +338,7 @@ void soc_dma_port_add_mem(struct soc_dma_s *soc, uint8_t *phys_base,
                             entry->addr < virt_base + size) {
                 fprintf(stderr, "%s: RAM at " TARGET_FMT_lx "-" TARGET_FMT_lx
                                 " collides with FIFO at " TARGET_FMT_lx
-                                "\n", __FUNCTION__,
+                                "\n", __func__,
                                 (target_ulong) virt_base,
                                 (target_ulong) (virt_base + size),
                                 (target_ulong) entry->addr);
